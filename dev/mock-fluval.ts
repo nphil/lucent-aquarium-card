@@ -143,7 +143,7 @@ export function createFluvalMock(options: FluvalMockOptions = {}): FluvalMock {
     language: "en",
     locale: { language: "en" },
     config: { time_zone: TIME_ZONE },
-    user: { id: "user_1", name: "nphil", is_admin: admin },
+    user: { id: "user_1", name: "Nphil", is_admin: admin },
     callService: async (domain: string, service: string, data?: Record<string, unknown>) => {
       calls.push({ kind: "service", domain, service, data });
       await delay();

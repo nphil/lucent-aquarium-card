@@ -113,7 +113,7 @@ export function createEquipmentMock(options: EquipmentMockOptions = {}): Equipme
     language: "en",
     locale: { language: "en" },
     config: { time_zone: "Europe/London" },
-    user: { id: "user_1", name: "nphil", is_admin: admin },
+    user: { id: "user_1", name: "Nphil", is_admin: admin },
     callService: async (domain: string, service: string, data?: Record<string, unknown>, target?: Record<string, unknown>) => {
       calls.push({ kind: "service", domain, service, data, target });
       await delay();
