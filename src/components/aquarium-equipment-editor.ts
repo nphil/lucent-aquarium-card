@@ -8,6 +8,8 @@ import { entityDisplayName } from "../lib/entity-name.ts";
 
 interface SchemaField {
   name: string;
+  /** For a name that means something else in another block (`LABELS` has one text per name). */
+  label?: string;
   required?: boolean;
   selector?: Record<string, unknown>;
   type?: "expandable" | "grid";
@@ -50,6 +52,21 @@ const SCHEMA: SchemaField[] = [
           name: { label: "Name (optional)", selector: { text: {} } },
           critical: { label: "Critical: switching it off needs a hold", selector: { boolean: {} } },
           guard: { label: "Who decides when it runs", selector: { select: { mode: "dropdown", options: [{ value: "program", label: "A lighting program" }] } } },
+          daily: {
+            label: "Hours a day (its automation's helpers)",
+            selector: {
+              object: {
+                label_field: "start",
+                description_field: "hours",
+                fields: {
+                  start: { label: "Start time", required: true, selector: { entity: { filter: [{ domain: "input_datetime" }] } } },
+                  hours: { label: "Hours", required: true, selector: { entity: { filter: [{ domain: "input_number" }] } } },
+                  used: { label: "Hours on since the start time", required: true, selector: { entity: { filter: [{ domain: "sensor", device_class: "duration" }] } } },
+                  every_day: { label: "Starts every day", selector: { entity: { filter: [{ domain: "input_boolean" }] } } },
+                },
+              },
+            },
+          },
         },
       },
     },
@@ -62,6 +79,16 @@ const SCHEMA: SchemaField[] = [
       { name: "select", selector: { entity: { filter: [{ domain: "input_select" }] } } },
       { name: "automation", selector: { entity: { filter: [{ domain: "automation" }] } } },
       { name: "started", selector: { entity: { filter: [{ domain: "input_datetime" }] } } },
+    ],
+  },
+  {
+    name: "leak",
+    type: "expandable",
+    title: "Leak sensors, and the valve that fills the aquarium",
+    schema: [
+      { name: "sensors", label: "Leak sensors, the most important one first", selector: { entity: { multiple: true, filter: [{ domain: "binary_sensor", device_class: "moisture" }] } } },
+      { name: "valve", label: "Valve that brings the water (switch)", selector: { entity: { filter: [{ domain: "switch" }] } } },
+      { name: "automation", label: "Automation that closes it when a sensor gets wet", selector: { entity: { filter: [{ domain: "automation" }] } } },
     ],
   },
 ];
@@ -95,7 +122,7 @@ const HELPERS: Record<string, string> = {
 
 /** Visual editor for `aquarium-equipment-card`: the thermometer and its comfortable range, the
  * outlets (switch, power sensor, what is plugged in) and, optionally, the lighting-program
- * helpers that let the CO2 tile show its window. */
+ * helpers that let the CO2 tile show its window, and the leak sensors with their valve. */
 export class AquariumEquipmentEditor extends LitElement {
   static properties = {
     hass: { attribute: false },
@@ -130,7 +157,7 @@ export class AquariumEquipmentEditor extends LitElement {
     this._apply({ ...this._data(), ...event.detail.value });
   };
 
-  private _label = (field: SchemaField): string => LABELS[field.name] ?? field.name;
+  private _label = (field: SchemaField): string => field.label ?? LABELS[field.name] ?? field.name;
   private _helper = (field: SchemaField): string | undefined => HELPERS[field.name];
 
   render() {

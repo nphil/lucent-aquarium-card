@@ -54,7 +54,7 @@ test("a different card opened in the same editor starts from its own configurati
   sync.edit({ name: "Half done", program: { select: "input_select.p" } }, EQUIPMENT);
   const other: EquipmentCardConfig = { type: EQUIPMENT.type, name: "Other", outlets: [{ switch: "switch.z" }] };
   assert.equal(sync.receive(other), true);
-  assert.deepEqual(sync.draft, { name: "Other", temperature: {}, outlets: [{ switch: "switch.z" }], program: {} });
+  assert.deepEqual(sync.draft, { name: "Other", temperature: {}, outlets: [{ switch: "switch.z" }], program: {}, leak: {} });
 });
 
 test("the echo is recognised whatever order the keys arrive in", () => {

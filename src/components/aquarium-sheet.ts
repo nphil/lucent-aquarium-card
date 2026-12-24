@@ -22,11 +22,14 @@ export class AquariumSheet extends LitElement {
     open: { type: Boolean, reflect: true },
     label: { type: String },
     closeOnScrim: { type: Boolean, attribute: "close-on-scrim" },
+    _footed: { state: true },
   };
 
   declare open: boolean;
   declare label: string;
   declare closeOnScrim: boolean;
+  /** Something is in the footer: without it there is no footer, and no line above it. */
+  declare _footed: boolean;
 
   private _opener: HTMLElement | null = null;
 
@@ -35,6 +38,7 @@ export class AquariumSheet extends LitElement {
     this.open = false;
     this.label = "Dialog";
     this.closeOnScrim = true;
+    this._footed = false;
   }
 
   private get _dialog(): HTMLDialogElement | null {
@@ -84,6 +88,10 @@ export class AquariumSheet extends LitElement {
     if (event.target === event.currentTarget && this.closeOnScrim) this.requestClose();
   };
 
+  private _onFooter = (event: Event): void => {
+    this._footed = event.target instanceof HTMLSlotElement && event.target.assignedElements().length > 0;
+  };
+
   private _onNativeClose = (): void => {
     // The platform closed it (e.g. form method dialog): keep our state truthful. The event is queued
     // and can arrive after the sheet was opened again; a dialog that is open now is not closed.
@@ -99,7 +107,7 @@ export class AquariumSheet extends LitElement {
           <aq-icon-button icon="close" label="Close" @lu-press=${this.requestClose}></aq-icon-button>
         </header>
         <div class="body"><slot></slot></div>
-        <footer class="footer"><slot name="footer"></slot></footer>
+        <footer class="footer" ?hidden=${!this._footed}><slot name="footer" @slotchange=${this._onFooter}></slot></footer>
       </div>
     </dialog>`;
   }
@@ -120,7 +128,7 @@ export class AquariumSheet extends LitElement {
       .title { flex: 1 1 auto; min-width: 0; }
       .body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--lu-space-5) var(--lu-space-4); }
       .footer { padding: var(--lu-space-3) var(--lu-space-5) calc(var(--lu-space-4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--lu-edge); }
-      .footer:not(:has(::slotted(*))) { display: none; }
+      .footer[hidden] { display: none; }
       @media (min-width: 640px) {
         dialog[open] { align-items: center; padding: var(--lu-space-6); }
         .panel { width: min(100%, 720px); max-height: min(90dvh, 900px); border-bottom: 1px solid var(--lu-edge); border-radius: var(--lu-radius-sheet); }

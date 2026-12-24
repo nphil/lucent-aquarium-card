@@ -5,16 +5,19 @@ import { CONTROL_CSS, TOKENS_CSS } from "../styles/tokens.ts";
 /** A switch row: the label (and an optional hint) on the left, the switch on the right, and the
  * whole 48 px row is the control. State is shown by the knob's position and a check mark as well
  * as by colour. Emits `lu-change` with `{checked}` (the new state); it does not flip itself, so
- * whoever owns the state stays in charge. */
+ * whoever owns the state stays in charge. `bare` leaves out the words, for a row that writes its
+ * own: the label is then only read out. */
 export class LuSwitch extends LitElement {
   static properties = {
     label: { type: String },
+    bare: { type: Boolean, reflect: true },
     hint: { type: String },
     checked: { type: Boolean, reflect: true },
     disabled: { type: Boolean, reflect: true },
   };
 
   declare label: string;
+  declare bare: boolean;
   declare hint: string;
   declare checked: boolean;
   declare disabled: boolean;
@@ -22,17 +25,20 @@ export class LuSwitch extends LitElement {
   constructor() {
     super();
     this.label = "";
+    this.bare = false;
     this.hint = "";
     this.checked = false;
     this.disabled = false;
   }
 
   render() {
-    return html`<button type="button" class="row" role="switch" aria-checked=${this.checked ? "true" : "false"} aria-describedby=${this.hint ? "hint" : nothing} ?disabled=${this.disabled} @click=${this._toggle}>
-      <span class="copy">
-        <span class="label">${this.label}</span>
-        ${this.hint ? html`<span class="hint" id="hint">${this.hint}</span>` : nothing}
-      </span>
+    return html`<button type="button" class="row" role="switch" aria-checked=${this.checked ? "true" : "false"} aria-label=${this.bare ? this.label : nothing} aria-describedby=${this.hint && !this.bare ? "hint" : nothing} ?disabled=${this.disabled} @click=${this._toggle}>
+      ${this.bare
+        ? nothing
+        : html`<span class="copy">
+            <span class="label">${this.label}</span>
+            ${this.hint ? html`<span class="hint" id="hint">${this.hint}</span>` : nothing}
+          </span>`}
       <span class="track" aria-hidden="true"><span class="knob">${icon("check")}</span></span>
     </button>`;
   }
@@ -49,6 +55,7 @@ export class LuSwitch extends LitElement {
       :host { display: block; min-width: 0; }
       .row { display: flex; align-items: center; justify-content: space-between; gap: var(--lu-space-3); width: 100%; min-height: var(--lu-target); padding: var(--lu-space-1) 0; border: 0; border-radius: var(--lu-radius-control); background-color: transparent; color: var(--lu-ink); text-align: left; cursor: pointer; }
       .row:disabled { opacity: var(--lu-disabled-opacity); cursor: default; }
+      :host([bare]) .row { justify-content: center; width: auto; min-width: 64px; padding: 0 var(--lu-space-2); }
       .copy { display: grid; gap: 2px; min-width: 0; }
       .label { font: 500 var(--lu-type-label)/1.3 var(--lu-font); overflow-wrap: anywhere; }
       .hint { color: var(--lu-ink-2); font: 400 var(--lu-type-caption)/1.35 var(--lu-font); overflow-wrap: anywhere; }

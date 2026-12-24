@@ -72,6 +72,8 @@ export interface HomeAssistant {
   callApi?: CallApi;
   /** Who is looking. Program editing needs an administrator. */
   user?: HomeAssistantUser;
+  /** The sidebar's panels by path ("flow"). */
+  panels?: Record<string, unknown>;
 }
 
 /** The entities of a lighting-programs setup: a helper that names the running program, and the
@@ -102,7 +104,30 @@ export interface AquariumCardConfig {
 
 export type CardTab = "colour" | "effects" | "schedule" | "program";
 
-export type OutletRole = "filter" | "heater" | "co2" | "uv" | "light" | "spare";
+export type OutletRole = "filter" | "heater" | "co2" | "uv" | "light" | "valve" | "spare";
+
+/** The helpers of an outlet that gets a fixed number of hours a day. A Home Assistant automation
+ * reads them and does the switching (README, "Hours a day"). */
+export interface DailyHoursConfig {
+  /** `input_datetime` with only a time: when it starts. */
+  start: string;
+  /** `input_number` in hours: how long it stays on. Its `max` is the most it may get. */
+  hours: string;
+  /** Sensor (h) that counts how long it was on since its last start time. */
+  used: string;
+  /** `input_boolean`: whether it starts by itself every day. */
+  every_day?: string;
+}
+
+/** Leak sensors at the aquarium, the valve that fills it, and the automation between them. */
+export interface LeakConfig {
+  /** Leak sensors (`binary_sensor`, on = wet), the most important one first. */
+  sensors: string[];
+  /** Switch of the valve that brings the water (on = open). */
+  valve?: string;
+  /** The automation that closes the valve when a sensor gets wet; the card has its switch. */
+  automation?: string;
+}
 
 /** One switched outlet of the equipment card, with the sensor that measures what it draws. */
 export interface EquipmentOutletConfig {
@@ -117,6 +142,8 @@ export interface EquipmentOutletConfig {
   critical?: boolean;
   /** `program`: the lighting-program automation decides when this runs, and the tile says so. */
   guard?: "program";
+  /** It gets a fixed number of hours a day (the UV lamp). */
+  daily?: DailyHoursConfig;
 }
 
 export interface EquipmentTemperatureConfig {
@@ -136,6 +163,7 @@ export interface EquipmentCardConfig {
   outlets?: EquipmentOutletConfig[];
   /** Same block as the light card's: lets the CO2 tile show the running program's window. */
   program?: ProgramConfig;
+  leak?: LeakConfig;
 }
 
 declare global {

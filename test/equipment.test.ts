@@ -13,6 +13,7 @@ import {
   judgeTemperature,
   normaliseRole,
   offCost,
+  onCost,
   outletStatus,
   parseHistory,
   readBand,
@@ -107,6 +108,15 @@ test("an outlet Home Assistant cannot reach is unavailable, and danger when it i
     assert.deepEqual([status("filter", missing, 5, true).label, status("filter", missing, 5, true).tone], ["Unavailable", "danger"]);
     assert.deepEqual([status("spare", missing, 5).label, status("spare", missing, 5).tone], ["Unavailable", "warning"]);
   }
+});
+
+test("a water valve is open or closed, and only opening it asks first", () => {
+  assert.deepEqual(status("valve", "on", null), { label: "Open", tone: "positive" });
+  assert.deepEqual(status("valve", "off", null), { label: "Closed", tone: "neutral" });
+  assert.equal(status("valve", "unavailable", null).label, "Unavailable");
+  assert.match(onCost("valve")?.text ?? "", /until you close it/);
+  assert.equal(offCost("valve", false), null, "closing water must never be slowed down");
+  assert.equal(onCost("uv"), null);
 });
 
 test("roles from the configuration fall back to a plain outlet", () => {

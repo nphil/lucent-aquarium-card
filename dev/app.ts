@@ -9,7 +9,9 @@
  * fail=read|save.
  * Equipment card (card=equipment): temp=<°F>, tempstate=unavailable, stale=<hours since the thermometer
  * reported>, battery=<%>, admin=0, program=<name>, programs=0 (leave out the program settings),
- * unavailable=<roles, comma separated>, on=<roles that start on>, fail=history|switch.
+ * unavailable=<roles, comma separated>, on=<roles that start on>, fail=history|switch,
+ * used=<hours the UV lamp was on>, everyday=0, leak=<state per sensor: on|off|unavailable>, guard=0
+ * (the leak automation is off), spigot=on|off|unavailable, extras=0 (no daily hours, no leak block).
  * Any card: at=HH:MM makes the page believe it is that time of day in Home Assistant's zone.
  */
 import "./ha-card-shim.ts";
@@ -87,7 +89,13 @@ async function main(): Promise<void> {
       ...(q.get("program") ? { program: q.get("program") as string } : {}),
       ...(list("unavailable") ? { unavailable: list("unavailable") as string[] } : {}),
       ...(list("on") ? { on: list("on") as string[] } : {}),
+      ...(numberOf("used") !== undefined ? { used: numberOf("used") as number } : {}),
+      ...(list("leak") ? { leak: list("leak") as string[] } : {}),
+      ...(q.get("spigot") ? { spigot: q.get("spigot") as string } : {}),
+      everyDay: q.get("everyday") !== "0",
+      guard: q.get("guard") !== "0",
     });
+    const extras = q.get("extras") !== "0";
     const card = document.createElement("aquarium-equipment-card") as CardElement;
     wrap.append(card);
     window.__mock = { controller: mock.controller as unknown as MockController, card, hass: mock.current };
@@ -97,8 +105,9 @@ async function main(): Promise<void> {
       type: "custom:aquarium-equipment-card",
       ...(q.get("name") ? { name: q.get("name") } : {}),
       temperature: { entity: EQUIPMENT.temperature, min: 74, max: 80, battery: EQUIPMENT.battery },
-      outlets: OUTLETS.map((outlet) => ({ switch: outlet.switch, power: outlet.power, role: outlet.role, ...(critical.has(outlet.role) ? { critical: true } : {}), ...(outlet.role === "co2" ? { guard: "program" } : {}) })),
+      outlets: OUTLETS.map((outlet) => ({ switch: outlet.switch, power: outlet.power, role: outlet.role, ...(critical.has(outlet.role) ? { critical: true } : {}), ...(outlet.role === "co2" ? { guard: "program" } : {}), ...(extras && outlet.role === "uv" ? { daily: { ...EQUIPMENT.daily } } : {}) })),
       ...(q.get("programs") !== "0" ? { program: { ...EQUIPMENT.program } } : {}),
+      ...(extras ? { leak: { ...EQUIPMENT.leak } } : {}),
     });
     const equipmentHass = (h: HomeAssistant): HomeAssistant => ({ ...h, themes: { ...h.themes, darkMode: themeName.endsWith("dark") || themeName === "dark" } });
     card.hass = equipmentHass(mock.hass);

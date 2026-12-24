@@ -21,6 +21,24 @@ test("the mistakes people make are named in words they can act on", () => {
   assert.match(equipmentConfigError({ type: "x", temperature: "sensor.t" }) ?? "", /temperature needs an entity/);
 });
 
+const DAILY = { every_day: "input_boolean.d", start: "input_datetime.s", hours: "input_number.h", used: "sensor.u" };
+
+test("daily hours and leak sensors are checked like the rest", () => {
+  assert.equal(equipmentConfigError({ type: "x", outlets: [{ switch: "switch.uv", daily: DAILY }], leak: { sensors: ["binary_sensor.a"], valve: "switch.v", automation: "automation.a" } }), null);
+  assert.match(equipmentConfigError({ type: "x", outlets: [{ switch: "switch.uv", daily: { start: "input_datetime.s" } }] }) ?? "", /outlet 1 needs start, hours and used/);
+  assert.match(equipmentConfigError({ type: "x", leak: {} }) ?? "", /leak needs a list of sensors/);
+  assert.match(equipmentConfigError({ type: "x", leak: { sensors: ["sensor.wrong"] } }) ?? "", /leak needs a list of sensors/);
+});
+
+test("the editor keeps daily hours and leak sensors, and leaves half-filled ones out", () => {
+  const leak = { sensors: ["binary_sensor.a", "binary_sensor.b"], valve: "switch.v", automation: "automation.a" };
+  const config: EquipmentCardConfig = { ...BASE, outlets: [{ switch: "switch.uv", role: "uv", daily: DAILY }], leak };
+  assert.deepEqual(cleanEquipmentConfig(formFromEquipmentConfig(config), config), config);
+  const half = cleanEquipmentConfig({ outlets: [{ switch: "switch.uv", daily: { ...DAILY, used: "" } }], leak: { valve: "switch.v" } }, BASE);
+  assert.deepEqual(half, { ...BASE, outlets: [{ switch: "switch.uv" }] });
+  assert.deepEqual(cleanEquipmentConfig({ leak: { ...leak, valve: "", automation: "" } }, BASE).leak, { sensors: leak.sensors });
+});
+
 test("the form's values become a clean configuration, leaving empty fields out", () => {
   const clean = cleanEquipmentConfig(
     {
@@ -91,5 +109,5 @@ test("the form of a configuration is a copy: editing it never edits the card's c
   assert.deepEqual(config.temperature, { entity: "sensor.t", min: 70, max: 80 });
   assert.equal(config.outlets![0]!.critical, true);
   assert.equal(config.program!.select, "input_select.p");
-  assert.deepEqual(formFromEquipmentConfig(BASE), { name: undefined, temperature: {}, outlets: [], program: {} });
+  assert.deepEqual(formFromEquipmentConfig(BASE), { name: undefined, temperature: {}, outlets: [], program: {}, leak: {} });
 });

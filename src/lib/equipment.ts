@@ -4,12 +4,13 @@
  * Nothing here knows about Home Assistant's runtime or the DOM. */
 
 import type { HassEntityState, OutletRole } from "../types.ts";
+import type { ClockText } from "./clock-text.ts";
 import type { IconName } from "./icons.ts";
 import { formatTime } from "./points.ts";
 
 // ---- roles ----
 
-export const OUTLET_ROLES: readonly OutletRole[] = ["filter", "heater", "co2", "uv", "light", "spare"];
+export const OUTLET_ROLES: readonly OutletRole[] = ["filter", "heater", "co2", "uv", "light", "valve", "spare"];
 
 interface RoleInfo {
   icon: IconName;
@@ -23,6 +24,7 @@ export const ROLE_INFO: Readonly<Record<OutletRole, RoleInfo>> = {
   co2: { icon: "moleculeCo2", title: "CO2" },
   uv: { icon: "lightbulbTube", title: "UV lamp" },
   light: { icon: "lightbulb", title: "Light" },
+  valve: { icon: "faucet", title: "Water valve" },
   spare: { icon: "powerSocket", title: "Spare outlet" },
 };
 
@@ -64,6 +66,7 @@ export function outletStatus({ role, critical, state, watts }: OutletFacts): Out
   if (state === undefined || state === "unavailable" || state === "unknown") {
     return { label: "Unavailable", tone: critical ? "danger" : "warning", detail: "Home Assistant can't reach this outlet." };
   }
+  if (role === "valve") return state === "on" ? { label: "Open", tone: "positive" } : { label: "Closed", tone: "neutral" };
   if (state === "off") {
     // Switched off but still drawing power: a stuck relay, or a solenoid that has not closed.
     if (watts !== null && watts >= RUNNING_WATTS) return { label: "Off, still drawing", tone: critical || role === "co2" ? "danger" : "warning", detail: "Switched off, but it is still drawing power." };
@@ -138,11 +141,17 @@ export function offCost(role: OutletRole, critical: boolean): OffCost | null {
       co2: "Switching CO2 off is safe for the fish, but the plants lose it until it is back.",
       uv: "The UV lamp stops clearing the water until it is back on.",
       light: "The Fluval loses power and the tank goes dark.",
+      valve: "The water is off until you open it again.",
       spare: "Whatever is plugged in loses power.",
     };
     return { text: text[role], tone: "danger" };
   }
   return role === "light" ? { text: "The Fluval loses power and the tank goes dark.", tone: "neutral" } : null;
+}
+
+/** The same for switching something on: only water asks, because a tap by accident would flood. */
+export function onCost(role: OutletRole): OffCost | null {
+  return role === "valve" ? { text: "The water runs until you close it again.", tone: "neutral" } : null;
 }
 
 // ---- the CO2 outlet ----
@@ -172,8 +181,8 @@ export interface LightProof {
  * program's window (and, later in the morning, while the lamp is drawing power), and turns it off
  * when it finds it on outside that. `window` is null when the program's settings are not known
  * (not an administrator, not loaded yet). */
-export function co2Note(input: { window: Co2Window | null; programName: string | null; nowMinutes: number; on: boolean; light?: LightProof }): Co2Note {
-  const { window, programName, nowMinutes, on, light } = input;
+export function co2Note(input: { window: Co2Window | null; programName: string | null; nowMinutes: number; on: boolean; light?: LightProof; clock?: ClockText }): Co2Note {
+  const { window, programName, nowMinutes, on, light, clock = formatTime } = input;
   if (!window) {
     return { text: programName ? `Runs only inside the CO2 window of ${programName}.` : "Runs only inside the lighting program's CO2 window.", tone: "neutral" };
   }
@@ -181,12 +190,12 @@ export function co2Note(input: { window: Co2Window | null; programName: string |
   if (!window.enabled) {
     return on ? { text: `CO2 is off in ${name}, so Home Assistant switches it off again.`, tone: "warning" } : { text: `CO2 is off in ${name}.`, tone: "neutral" };
   }
-  const span = `${formatTime(window.start)}–${formatTime(window.end)}`;
+  const span = `${clock(window.start)}–${clock(window.end)}`;
   const inside = window.start < window.end && nowMinutes >= window.start && nowMinutes < window.end;
   if (inside) {
     const dark = light !== undefined && light.checkFrom !== null && nowMinutes >= light.checkFrom && light.watts !== null && light.watts < LAMP_WATTS;
     if (dark) return on ? { text: "The lamp isn't drawing power: Home Assistant switches CO2 off.", tone: "warning" } : { text: "Held off: waiting for the lamp to draw power.", tone: "warning" };
-    return on ? { text: `Running until ${formatTime(window.end)}`, tone: "neutral" } : { text: `In its window until ${formatTime(window.end)}, not running`, tone: "neutral" };
+    return on ? { text: `Running until ${clock(window.end)}`, tone: "neutral" } : { text: `In its window until ${clock(window.end)}, not running`, tone: "neutral" };
   }
   if (on) return { text: "Outside its window: Home Assistant switches it off again.", tone: "warning" };
   return { text: nowMinutes >= window.end ? `Next: ${span} tomorrow` : `Next: ${span}`, tone: "neutral" };

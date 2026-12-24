@@ -8,15 +8,21 @@ import { CONTROL_CSS, TOKENS_CSS } from "../styles/tokens.ts";
  * `outlet-press` and changes nothing itself: the card decides whether to switch at once, ask for
  * a hold first, or explain why it cannot.
  *
+ * With `details` the tile is not a switch: it shows something that only reports (the leak sensors)
+ * and a press opens its details. `alarm` is for a report that needs a person now.
+ *
  * State is never colour alone: the tile is raised and its badge lit when on, the status is a
  * word, and the switch role carries on/off for assistive technology. */
 export class AquariumOutletTile extends LitElement {
   static properties = {
+    details: { type: Boolean },
+    alarm: { type: Boolean, reflect: true },
     icon: { type: String },
     name: { type: String },
     on: { type: Boolean, reflect: true },
     unavailable: { type: Boolean, reflect: true },
     pending: { type: String, reflect: true },
+    busyLabel: { type: String, attribute: "busy-label" },
     statusLabel: { type: String, attribute: "status-label" },
     statusTone: { type: String, attribute: "status-tone" },
     detail: { type: String },
@@ -25,12 +31,16 @@ export class AquariumOutletTile extends LitElement {
     noteTone: { type: String, attribute: "note-tone" },
   };
 
+  declare details: boolean;
+  declare alarm: boolean;
   declare icon: IconName;
   declare name: string;
   declare on: boolean;
   declare unavailable: boolean;
   /** The target state while a switch command is on its way ("on" / "off"), else empty. */
   declare pending: "on" | "off" | "";
+  /** What it says meanwhile; "Switching on…" by default. */
+  declare busyLabel: string;
   declare statusLabel: string;
   declare statusTone: StatusTone;
   /** A plainer second line for the status ("On, drawing no power."), read out but not drawn. */
@@ -43,11 +53,14 @@ export class AquariumOutletTile extends LitElement {
 
   constructor() {
     super();
+    this.details = false;
+    this.alarm = false;
     this.icon = "powerSocket";
     this.name = "";
     this.on = false;
     this.unavailable = false;
     this.pending = "";
+    this.busyLabel = "";
     this.statusLabel = "";
     this.statusTone = "neutral";
     this.detail = "";
@@ -62,9 +75,9 @@ export class AquariumOutletTile extends LitElement {
 
   render() {
     const busy = this.pending !== "";
-    const status = busy ? `Switching ${this.pending}…` : this.statusLabel;
+    const status = busy ? this.busyLabel || `Switching ${this.pending}…` : this.statusLabel;
     const description = [status, this.watts, this.detail, this.note].filter((part) => part !== "").join(". ");
-    return html`<button type="button" class="tile" role="switch" aria-checked=${this.on ? "true" : "false"} aria-disabled=${this.unavailable ? "true" : "false"} aria-busy=${busy ? "true" : "false"} aria-label=${this.name} aria-describedby="description" @click=${this._press}>
+    return html`<button type="button" class="tile" role=${this.details ? "button" : "switch"} aria-haspopup=${this.details ? "dialog" : nothing} aria-checked=${this.details ? nothing : this.on ? "true" : "false"} aria-disabled=${this.unavailable && !this.details ? "true" : "false"} aria-busy=${busy ? "true" : "false"} aria-label=${this.name} aria-describedby="description" @click=${this._press}>
       <span class="top">
         <span class="badge" aria-hidden="true">${busy ? html`<span class="spinner"></span>` : icon(this.icon)}</span>
         <span class="status" data-tone=${busy ? "neutral" : this.statusTone}><i class="dot"></i><span class="status-text">${status}</span></span>
@@ -89,11 +102,13 @@ export class AquariumOutletTile extends LitElement {
       :host([on]) .tile { background-color: var(--lu-glass-raised); border-color: var(--lu-edge-raised); box-shadow: var(--lu-highlight-raised), var(--lu-shadow-raised); }
       :host([unavailable]) .tile { border-style: dashed; cursor: default; }
       :host([unavailable]) .tile:active { transform: none; }
+      :host([alarm]) .tile { background-color: color-mix(in srgb, var(--lu-danger) 22%, transparent); border-color: color-mix(in srgb, var(--lu-danger) 60%, var(--lu-edge)); }
 
       .top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--lu-space-1) var(--lu-space-2); min-width: 0; }
       .badge { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; background-color: var(--lu-well); color: var(--lu-ink-2); font-size: 24px; }
       :host([on]) .badge { background-color: var(--lu-accent-soft); color: var(--lu-accent); }
       :host([unavailable]) .badge { color: var(--lu-ink-3); }
+      :host([alarm]) .badge { background-color: color-mix(in srgb, var(--lu-danger) 24%, transparent); color: var(--lu-danger); }
       .spinner { width: 18px; height: 18px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; }
       @media (prefers-reduced-motion: no-preference) { .spinner { animation: spin 0.9s linear infinite; } }
       @keyframes spin { to { transform: rotate(360deg); } }
