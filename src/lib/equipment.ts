@@ -99,6 +99,18 @@ export function readWatts(state: HassEntityState | undefined): number | null {
   return unit === "kW" ? value * 1000 : unit === "mW" ? value / 1000 : value;
 }
 
+/** How long a power sensor may take to follow its switch: up to 12 s measured on a Matter strip. */
+export const POWER_LAG_MS = 30_000;
+
+/** What an outlet draws now, or null just after it was switched while the sensor still tells the
+ * draw from before, so neither "Off, still drawing" nor "On, no draw" is said too early. */
+export function outletWatts(outlet: HassEntityState | undefined, power: HassEntityState | undefined, now: number): number | null {
+  const watts = readWatts(power);
+  if (!outlet || watts === null) return watts;
+  const lagging = outlet.state === "on" ? watts < RUNNING_WATTS : watts >= STANDBY_NOISE_WATTS;
+  return lagging && Math.abs(now - Date.parse(outlet.last_changed)) < POWER_LAG_MS ? null : watts;
+}
+
 export function formatWatts(watts: number): string {
   if (watts >= 1000) return `${(watts / 1000).toFixed(2)} kW`;
   return watts < 10 ? `${watts.toFixed(1)} W` : `${Math.round(watts)} W`;

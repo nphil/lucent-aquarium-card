@@ -19,6 +19,7 @@ import {
   offCost,
   onCost,
   outletStatus,
+  outletWatts,
   parseHistory,
   readBand,
   readBattery,
@@ -447,7 +448,7 @@ export class AquariumEquipmentCard extends LitElement {
       const role = normaliseRole(outlet.role);
       const critical = outlet.critical === true;
       const state = states[outlet.switch]?.state;
-      const watts = outlet.power ? readWatts(states[outlet.power]) : null;
+      const watts = outlet.power ? outletWatts(states[outlet.switch], states[outlet.power], Date.now()) : null;
       const serverOn = state === "on";
       const on = this._pending.get(outlet.switch, serverOn);
       const pending = this._pending.peek(outlet.switch);

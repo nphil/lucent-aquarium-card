@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   LAMP_WATTS,
+  POWER_LAG_MS,
   RUNNING_WATTS,
   bandTrack,
   batteryTone,
@@ -15,6 +16,7 @@ import {
   offCost,
   onCost,
   outletStatus,
+  outletWatts,
   parseHistory,
   readBand,
   readBattery,
@@ -108,6 +110,20 @@ test("an outlet Home Assistant cannot reach is unavailable, and danger when it i
     assert.deepEqual([status("filter", missing, 5, true).label, status("filter", missing, 5, true).tone], ["Unavailable", "danger"]);
     assert.deepEqual([status("spare", missing, 5).label, status("spare", missing, 5).tone], ["Unavailable", "warning"]);
   }
+});
+
+test("just after switching, a power reading from before is not taken for a fault", () => {
+  const at = Date.parse("2026-12-24T23:22:22Z");
+  const draw = (value: string, watts: string, after: number) => outletWatts(state("switch.o", value, {}, "2026-12-24T23:22:22Z"), state("sensor.p", watts), at + after);
+  assert.equal(draw("off", "3.0", 4000), null);
+  assert.equal(draw("on", "0.0", 4000), null);
+  assert.equal(draw("on", "3.0", 4000), 3, "a reading that fits is shown at once");
+  assert.equal(draw("off", "0.2", 4000), 0.2, "standby noise says nothing about a fault");
+  assert.equal(draw("off", "3.0", POWER_LAG_MS), 3, "still drawing after that is a stuck outlet");
+  assert.equal(draw("on", "0.0", POWER_LAG_MS), 0);
+  assert.equal(draw("off", "3.0", -3_600_000), 3, "a device clock an hour behind must not hide a stuck outlet");
+  assert.equal(outletWatts(undefined, state("sensor.p", "3.0"), at), 3);
+  assert.equal(outletWatts(state("switch.o", "off"), state("sensor.p", "3.0"), at), 3, "without a time of change the reading counts");
 });
 
 test("a water valve is open or closed, and only opening it asks first", () => {

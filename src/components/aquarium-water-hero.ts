@@ -161,7 +161,9 @@ export class AquariumWaterHero extends LitElement {
         .hero { border-bottom: 1px solid CanvasText; }
       }
 
-      .history { display: grid; gap: 2px; margin-top: auto; padding-top: var(--lu-space-2); min-width: 0; }
+      /* Beside a tall equipment grid the graph takes the free height; on its own it stays 64px. */
+      .history { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: flex-end; gap: 2px; padding-top: var(--lu-space-2); min-width: 0; }
+      .history aquarium-sparkline { flex: 1 1 auto; max-height: 260px; }
       .span { display: flex; justify-content: space-between; color: var(--lu-ink-2); font: 400 var(--lu-type-caption)/1.3 var(--lu-font); }
       .quiet { margin: 0; color: var(--lu-ink-2); font: 400 var(--lu-type-label)/1.4 var(--lu-font); }
       .updated { display: flex; align-items: center; gap: var(--lu-space-1); margin: 0; color: var(--lu-ink-2); font: 400 var(--lu-type-caption)/1.3 var(--lu-font); }
